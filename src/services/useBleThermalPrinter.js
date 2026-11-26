@@ -58,7 +58,7 @@ export function useBleThermalPrinter() {
       if (!targetDevice) {
         // Call requestDevice before any await so it retains the click gesture.
         const selection = navigator.bluetooth.requestDevice({
-          filters: [{ name: 'RPP02N' }],
+          filters: SUPPORTED_PRINTER_NAMES.map((name) => ({ name })),
           optionalServices: [CANDIDATE_PRINTER_SERVICE_UUID],
         })
         targetDevice = await selection
@@ -87,7 +87,7 @@ export function useBleThermalPrinter() {
     }
 
     const getDevices = navigator.bluetooth.getDevices
-    let remembered = normalizeDeviceName(device.value?.name) === 'RPP02N' ? device.value : null
+    let remembered = isSupportedPrinter(device.value?.name) ? device.value : null
     if (typeof getDevices !== 'function' && !remembered) {
       status.value = 'disconnected'
       statusMessage.value =
@@ -106,7 +106,7 @@ export function useBleThermalPrinter() {
           'Waktu pencarian perangkat tersimpan habis.',
         )
         remembered =
-          devices.find((candidate) => normalizeDeviceName(candidate.name) === 'RPP02N') || null
+          devices.find((candidate) => isSupportedPrinter(candidate.name)) || null
       }
       if (!remembered) {
         device.value = null
