@@ -10,7 +10,7 @@ import {
 const CONNECT_TIMEOUT_MS = 30000
 const DISCOVERY_TIMEOUT_MS = 10000
 const WRITE_TIMEOUT_MS = 8000
-const SUPPORTED_PRINTER_NAMES = ['RPP02N', 'BLUETOOTH PRINTER']
+const SUPPORTED_PRINTER_NAMES = ['RPP02N', 'BlueTooth Printer']
 let intentionallyDisconnectedDevice = null
 
 // Keep the GATT connection alive while users navigate between settings and cashier.
@@ -105,8 +105,7 @@ export function useBleThermalPrinter() {
           DISCOVERY_TIMEOUT_MS,
           'Waktu pencarian perangkat tersimpan habis.',
         )
-        remembered =
-          devices.find((candidate) => isSupportedPrinter(candidate.name)) || null
+        remembered = devices.find((candidate) => isSupportedPrinter(candidate.name)) || null
       }
       if (!remembered) {
         device.value = null
