@@ -10,6 +10,7 @@ import {
 const CONNECT_TIMEOUT_MS = 30000
 const DISCOVERY_TIMEOUT_MS = 10000
 const WRITE_TIMEOUT_MS = 8000
+const SUPPORTED_PRINTER_NAMES = ['RPP02N', 'BLUETOOTH PRINTER']
 let intentionallyDisconnectedDevice = null
 
 // Keep the GATT connection alive while users navigate between settings and cashier.
@@ -50,7 +51,9 @@ export function useBleThermalPrinter() {
       if (!targetDevice) {
         // Call requestDevice before any await so it retains the click gesture.
         const selection = navigator.bluetooth.requestDevice({
-          filters: [{ name: 'RPP02N' }],
+          // Web Bluetooth treats filters as alternatives, so support both the
+          // existing printer and the newly identified advertised name.
+          filters: SUPPORTED_PRINTER_NAMES.map((name) => ({ name })),
           optionalServices: [CANDIDATE_PRINTER_SERVICE_UUID],
         })
         targetDevice = await selection
@@ -74,7 +77,7 @@ export function useBleThermalPrinter() {
     }
 
     const getDevices = navigator.bluetooth.getDevices
-    let remembered = normalizeDeviceName(device.value?.name) === 'RPP02N' ? device.value : null
+    let remembered = isSupportedPrinter(device.value?.name) ? device.value : null
     if (typeof getDevices !== 'function' && !remembered) {
       status.value = 'disconnected'
       statusMessage.value = 'Browser belum mendukung penyambungan ulang otomatis. Tekan Hubungkan printer.'
@@ -83,7 +86,7 @@ export function useBleThermalPrinter() {
 
     status.value = 'connecting'
     errorMessage.value = ''
-    statusMessage.value = 'Mencari printer RPP02N yang pernah diizinkan…'
+    statusMessage.value = 'Mencari printer yang pernah diizinkan…'
     try {
       if (!remembered && typeof getDevices === 'function') {
         const devices = await withTimeout(
@@ -91,7 +94,7 @@ export function useBleThermalPrinter() {
           DISCOVERY_TIMEOUT_MS,
           'Waktu pencarian perangkat tersimpan habis.',
         )
-        remembered = devices.find((candidate) => normalizeDeviceName(candidate.name) === 'RPP02N') || null
+        remembered = devices.find((candidate) => isSupportedPrinter(candidate.name)) || null
       }
       if (!remembered) {
         device.value = null
@@ -279,6 +282,10 @@ function clampDelay(value) {
 
 function normalizeDeviceName(value) {
   return String(value || '').trim().toUpperCase()
+}
+
+function isSupportedPrinter(name) {
+  return SUPPORTED_PRINTER_NAMES.includes(normalizeDeviceName(name))
 }
 
 function isTransientBleError(error) {
