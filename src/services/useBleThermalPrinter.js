@@ -10,7 +10,7 @@ import {
 const CONNECT_TIMEOUT_MS = 30000
 const DISCOVERY_TIMEOUT_MS = 10000
 const WRITE_TIMEOUT_MS = 8000
-const SUPPORTED_PRINTER_NAMES = ['RPP02N', 'BlueTooth Printer']
+const REMEMBERED_PRINTER_DEVICE_ID_KEY = 'larisama.ble-printer.device-id'
 let intentionallyDisconnectedDevice = null
 
 // Keep the GATT connection alive while users navigate between settings and cashier.
@@ -58,7 +58,7 @@ export function useBleThermalPrinter() {
       if (!targetDevice) {
         // Call requestDevice before any await so it retains the click gesture.
         const selection = navigator.bluetooth.requestDevice({
-          filters: SUPPORTED_PRINTER_NAMES.map((name) => ({ name })),
+          acceptAllDevices: true,
           optionalServices: [CANDIDATE_PRINTER_SERVICE_UUID],
         })
         targetDevice = await selection
@@ -87,7 +87,7 @@ export function useBleThermalPrinter() {
     }
 
     const getDevices = navigator.bluetooth.getDevices
-    let remembered = isSupportedPrinter(device.value?.name) ? device.value : null
+    let remembered = device.value
     if (typeof getDevices !== 'function' && !remembered) {
       status.value = 'disconnected'
       statusMessage.value =
@@ -105,7 +105,10 @@ export function useBleThermalPrinter() {
           DISCOVERY_TIMEOUT_MS,
           'Waktu pencarian perangkat tersimpan habis.',
         )
-        remembered = devices.find((candidate) => isSupportedPrinter(candidate.name)) || null
+        const rememberedDeviceId = getRememberedPrinterDeviceId()
+        remembered =
+          devices.find((candidate) => candidate.id === rememberedDeviceId) ||
+          (devices.length === 1 ? devices[0] : null)
       }
       if (!remembered) {
         device.value = null
@@ -174,6 +177,7 @@ export function useBleThermalPrinter() {
     }
 
     selectedCharacteristic.value = writable.characteristic
+    saveRememberedPrinterDeviceId(targetDevice.id)
     status.value = 'connected'
     statusMessage.value = `Terhubung ke ${targetDevice.name || 'printer'}; characteristic tulis ditemukan.`
   }
@@ -209,6 +213,7 @@ export function useBleThermalPrinter() {
 
   function disconnectPrinter() {
     const targetDevice = device.value
+    clearRememberedPrinterDeviceId()
     intentionallyDisconnectedDevice = null
     if (targetDevice?.gatt?.connected) {
       intentionallyDisconnectedDevice = targetDevice
@@ -306,14 +311,29 @@ function clampDelay(value) {
   return Number.isInteger(parsed) ? Math.min(1000, Math.max(0, parsed)) : 40
 }
 
-function normalizeDeviceName(value) {
-  return String(value || '')
-    .trim()
-    .toUpperCase()
+function getRememberedPrinterDeviceId() {
+  try {
+    return globalThis.localStorage?.getItem(REMEMBERED_PRINTER_DEVICE_ID_KEY) || ''
+  } catch {
+    return ''
+  }
 }
 
-function isSupportedPrinter(name) {
-  return SUPPORTED_PRINTER_NAMES.includes(normalizeDeviceName(name))
+function saveRememberedPrinterDeviceId(deviceId) {
+  if (!deviceId) return
+  try {
+    globalThis.localStorage?.setItem(REMEMBERED_PRINTER_DEVICE_ID_KEY, deviceId)
+  } catch {
+    // Remembered-device reconnect is optional when browser storage is unavailable.
+  }
+}
+
+function clearRememberedPrinterDeviceId() {
+  try {
+    globalThis.localStorage?.removeItem(REMEMBERED_PRINTER_DEVICE_ID_KEY)
+  } catch {
+    // Keep disconnect working even when browser storage is unavailable.
+  }
 }
 
 function isTransientBleError(error) {
