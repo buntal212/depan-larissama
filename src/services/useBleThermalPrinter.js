@@ -21,11 +21,16 @@ const device = shallowRef(null)
 const selectedCharacteristic = shallowRef(null)
 const debugCharacteristics = ref([])
 const delayMs = ref(40)
-const hasBluetoothApi = computed(() => typeof navigator !== 'undefined' && Boolean(navigator.bluetooth))
+const hasBluetoothApi = computed(
+  () => typeof navigator !== 'undefined' && Boolean(navigator.bluetooth),
+)
 const isSecureContext = computed(() => typeof window !== 'undefined' && window.isSecureContext)
 const canConnect = computed(() => hasBluetoothApi.value && isSecureContext.value)
 const isConnected = computed(
-  () => status.value === 'connected' && Boolean(selectedCharacteristic.value) && Boolean(device.value?.gatt?.connected),
+  () =>
+    status.value === 'connected' &&
+    Boolean(selectedCharacteristic.value) &&
+    Boolean(device.value?.gatt?.connected),
 )
 const hasSelectedDevice = computed(() => Boolean(device.value))
 
@@ -36,7 +41,9 @@ export function useBleThermalPrinter() {
       return
     }
     if (!isSecureContext.value) {
-      setError('Koneksi printer memerlukan HTTPS atau localhost. Alamat aplikasi saat ini belum aman.')
+      setError(
+        'Koneksi printer memerlukan HTTPS atau localhost. Alamat aplikasi saat ini belum aman.',
+      )
       return
     }
     if (status.value === 'connecting' || status.value === 'printing') return
@@ -51,9 +58,7 @@ export function useBleThermalPrinter() {
       if (!targetDevice) {
         // Call requestDevice before any await so it retains the click gesture.
         const selection = navigator.bluetooth.requestDevice({
-          // Web Bluetooth treats filters as alternatives, so support both the
-          // existing printer and the newly identified advertised name.
-          filters: SUPPORTED_PRINTER_NAMES.map((name) => ({ name })),
+          filters: [{ name: 'RPP02N' }],
           optionalServices: [CANDIDATE_PRINTER_SERVICE_UUID],
         })
         targetDevice = await selection
@@ -69,7 +74,12 @@ export function useBleThermalPrinter() {
   async function reconnectRememberedPrinter() {
     if (!hasBluetoothApi.value || !isSecureContext.value) return
     if (status.value === 'connecting' || status.value === 'printing') return
-    if (status.value === 'connected' && selectedCharacteristic.value && device.value?.gatt?.connected) return
+    if (
+      status.value === 'connected' &&
+      selectedCharacteristic.value &&
+      device.value?.gatt?.connected
+    )
+      return
 
     if (status.value === 'connected') {
       selectedCharacteristic.value = null
@@ -77,10 +87,11 @@ export function useBleThermalPrinter() {
     }
 
     const getDevices = navigator.bluetooth.getDevices
-    let remembered = isSupportedPrinter(device.value?.name) ? device.value : null
+    let remembered = normalizeDeviceName(device.value?.name) === 'RPP02N' ? device.value : null
     if (typeof getDevices !== 'function' && !remembered) {
       status.value = 'disconnected'
-      statusMessage.value = 'Browser belum mendukung penyambungan ulang otomatis. Tekan Hubungkan printer.'
+      statusMessage.value =
+        'Browser belum mendukung penyambungan ulang otomatis. Tekan Hubungkan printer.'
       return
     }
 
@@ -94,13 +105,15 @@ export function useBleThermalPrinter() {
           DISCOVERY_TIMEOUT_MS,
           'Waktu pencarian perangkat tersimpan habis.',
         )
-        remembered = devices.find((candidate) => isSupportedPrinter(candidate.name)) || null
+        remembered =
+          devices.find((candidate) => normalizeDeviceName(candidate.name) === 'RPP02N') || null
       }
       if (!remembered) {
         device.value = null
         selectedCharacteristic.value = null
         status.value = 'disconnected'
-        statusMessage.value = 'Printer belum pernah dipilih di situs ini. Tekan Hubungkan printer untuk memilihnya.'
+        statusMessage.value =
+          'Printer belum pernah dipilih di situs ini. Tekan Hubungkan printer untuk memilihnya.'
         return
       }
 
@@ -150,8 +163,9 @@ export function useBleThermalPrinter() {
     }
     debugCharacteristics.value = discovered
 
-    const writable = discovered.find((entry) => entry.properties.includes('writeWithoutResponse'))
-      || discovered.find((entry) => entry.properties.includes('write'))
+    const writable =
+      discovered.find((entry) => entry.properties.includes('writeWithoutResponse')) ||
+      discovered.find((entry) => entry.properties.includes('write'))
     if (!writable) {
       throw new Error(
         services.length
@@ -207,13 +221,22 @@ export function useBleThermalPrinter() {
   }
 
   async function testPrint() {
-    await sendBytes(buildPrinterTestBytes(), 'Data test print sudah dikirim. Periksa hasil fisik printer.', 'Pengiriman test print gagal.')
+    await sendBytes(
+      buildPrinterTestBytes(),
+      'Data test print sudah dikirim. Periksa hasil fisik printer.',
+      'Pengiriman test print gagal.',
+    )
   }
 
-  async function sendBytes(bytes, successMessage = 'Struk sudah dikirim ke printer.', failureMessage = 'Pengiriman struk gagal.') {
+  async function sendBytes(
+    bytes,
+    successMessage = 'Struk sudah dikirim ke printer.',
+    failureMessage = 'Pengiriman struk gagal.',
+  ) {
     const characteristic = selectedCharacteristic.value
     if (!characteristic || status.value !== 'connected') {
-      errorMessage.value = 'Hubungkan printer dari menu Pengaturan sebelum mencetak secara nirkabel.'
+      errorMessage.value =
+        'Hubungkan printer dari menu Pengaturan sebelum mencetak secara nirkabel.'
       return false
     }
     status.value = 'printing'
@@ -223,7 +246,11 @@ export function useBleThermalPrinter() {
       const pause = clampDelay(delayMs.value)
       for (let offset = 0; offset < bytes.length; offset += PRINTER_WRITE_CHUNK_SIZE) {
         const chunk = bytes.slice(offset, offset + PRINTER_WRITE_CHUNK_SIZE)
-        await withTimeout(writeChunk(characteristic, chunk), WRITE_TIMEOUT_MS, `Waktu write chunk ${offset} habis.`)
+        await withTimeout(
+          writeChunk(characteristic, chunk),
+          WRITE_TIMEOUT_MS,
+          `Waktu write chunk ${offset} habis.`,
+        )
         if (pause > 0 && offset + PRINTER_WRITE_CHUNK_SIZE < bytes.length) await wait(pause)
       }
       status.value = 'connected'
@@ -281,7 +308,9 @@ function clampDelay(value) {
 }
 
 function normalizeDeviceName(value) {
-  return String(value || '').trim().toUpperCase()
+  return String(value || '')
+    .trim()
+    .toUpperCase()
 }
 
 function isSupportedPrinter(name) {

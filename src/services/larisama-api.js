@@ -15,11 +15,20 @@ export const larisamaApi = {
   listPendingWarungs: async () =>
     getAllPages('admin/warungs', { status_langganan: 'menunggu_persetujuan' }),
   createWarung: async (body) => (await apiRequest('admin/warungs', { method: 'POST', body })).data,
+  getWarung: async (id) => (await apiRequest(`admin/warungs/${encodeURIComponent(id)}`)).data,
   updateWarung: async (id, body) =>
-    (await apiRequest(`admin/warungs/${encodeURIComponent(id)}`, { method: 'PATCH', body })).data,
+    (
+      await apiRequest(`admin/warungs/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body,
+      })
+    ).data,
   approveWarung: async (id) =>
-    (await apiRequest(`admin/warungs/${encodeURIComponent(id)}/persetujuan`, { method: 'POST' }))
-      .data,
+    (
+      await apiRequest(`admin/warungs/${encodeURIComponent(id)}/persetujuan`, {
+        method: 'POST',
+      })
+    ).data,
   activateWarungForThreeDays: async (id) =>
     (
       await apiRequest(`admin/warungs/${encodeURIComponent(id)}/langganan/aktivasi-tiga-hari`, {
@@ -47,23 +56,69 @@ export const larisamaApi = {
         method: 'POST',
       })
     ).data,
+  resyncAllWarungUdevCustomerSync: async () =>
+    (
+      await apiRequest('admin/warungs/udev-customer-sync/resync-all', {
+        method: 'POST',
+      })
+    ).data,
   listSubscriptionPlans: async () => (await apiRequest('subscription-plans')).data,
+  listSubscriptionPaymentMethods: async () =>
+    (await apiRequest('subscription-payment-methods')).data,
   validateSubscriptionReferral: async (body) =>
-    (await apiRequest('subscription-referrals/validate', { method: 'POST', body })).data,
+    (
+      await apiRequest('subscription-referrals/validate', {
+        method: 'POST',
+        body,
+      })
+    ).data,
   attachSubscriptionReferral: async (body, key) =>
-    (await apiRequest('subscription-referrals', { method: 'POST', body, idempotency: key })).data,
+    (
+      await apiRequest('subscription-referrals', {
+        method: 'POST',
+        body,
+        idempotency: key,
+      })
+    ).data,
   previewSubscriptionInvoice: async (body) =>
-    (await apiRequest('subscription-invoices/preview', { method: 'POST', body })).data,
+    (
+      await apiRequest('subscription-invoices/preview', {
+        method: 'POST',
+        body,
+      })
+    ).data,
   createSubscriptionInvoice: async (body, key) =>
-    (await apiRequest('subscription-invoices', { method: 'POST', body, idempotency: key })).data,
+    (
+      await apiRequest('subscription-invoices', {
+        method: 'POST',
+        body,
+        idempotency: key,
+      })
+    ).data,
   listSubscriptionInvoices: async () => (await apiRequest('subscription-invoices')).data,
-  getSubscriptionInvoice: async (invoiceNumber) =>
-    (await apiRequest(`subscription-invoices/${encodeURIComponent(invoiceNumber)}`)).data,
+  getSubscriptionInvoice: async (invoiceNumber, reconcile = false, polling = false) => {
+    const params = new URLSearchParams()
+    if (reconcile) params.set('reconcile', '1')
+    if (polling) params.set('polling', '1')
+    const qs = params.toString() ? `?${params.toString()}` : ''
+    return (await apiRequest(`subscription-invoices/${encodeURIComponent(invoiceNumber)}${qs}`))
+      .data
+  },
+  previewSubscriptionFee: async (invoiceNumber, paymentMethod = 'qris', warungId = null) =>
+    (
+      await apiRequest(`subscription-invoices/${encodeURIComponent(invoiceNumber)}/fee-preview`, {
+        method: 'POST',
+        body: {
+          payment_method: paymentMethod,
+          ...(warungId ? { warung_id: warungId } : {}),
+        },
+      })
+    ).data,
   startSubscriptionCheckout: async (invoiceNumber, key, paymentMethod = 'qris') =>
     (
       await apiRequest(`subscription-invoices/${encodeURIComponent(invoiceNumber)}/checkout`, {
         method: 'POST',
-        body: { payment_method: paymentMethod },
+        body: { payment_method: paymentMethod, provider: 'dana' },
         idempotency: key,
       })
     ).data,
@@ -82,7 +137,13 @@ export const larisamaApi = {
   listSales: async (parameters = {}) => getAllPages('penjualans', parameters),
   getSale: async (id) => (await apiRequest(`penjualans/${encodeURIComponent(id)}`)).data,
   createSale: async (body, key) =>
-    (await apiRequest('penjualans', { method: 'POST', body, idempotency: key || true })).data,
+    (
+      await apiRequest('penjualans', {
+        method: 'POST',
+        body,
+        idempotency: key || true,
+      })
+    ).data,
   paySale: async (id, body, key) =>
     (
       await apiRequest(`penjualans/${encodeURIComponent(id)}/pembayaran`, {
@@ -119,7 +180,13 @@ export const larisamaApi = {
   listPurchases: async (parameters = {}) => getAllPages('pembelians', parameters),
   getPurchase: async (id) => (await apiRequest(`pembelians/${encodeURIComponent(id)}`)).data,
   createPurchase: async (body, key) =>
-    (await apiRequest('pembelians', { method: 'POST', body, idempotency: key || true })).data,
+    (
+      await apiRequest('pembelians', {
+        method: 'POST',
+        body,
+        idempotency: key || true,
+      })
+    ).data,
   correctPurchase: async (id, body, key) =>
     (
       await apiRequest(`pembelians/${encodeURIComponent(id)}`, {
