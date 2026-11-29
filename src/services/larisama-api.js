@@ -4,6 +4,11 @@ export const larisamaApi = {
   registerWarungOwner: async (body) =>
     (await apiRequest('auth/register', { method: 'POST', body, auth: false })).data,
   currentWarung: async () => (await apiRequest('warung')).data,
+  getWarungTemukaAgreement: async () => (await apiRequest('warung/persetujuan-temuka')).data,
+  grantWarungTemukaAgreement: async (body) =>
+    await apiRequest('warung/persetujuan-temuka', { method: 'POST', body }),
+  revokeWarungTemukaAgreement: async () =>
+    await apiRequest('warung/persetujuan-temuka/cabut', { method: 'POST' }),
   updateCurrentWarung: async (body) => (await apiRequest('warung', { method: 'PATCH', body })).data,
   uploadCurrentWarungLogo: async (file) => {
     const body = new FormData()

@@ -3,10 +3,9 @@
     <header class="page-heading settings-heading">
       <div>
         <h1 class="page-title">Pengaturan</h1>
-        <p class="page-subtitle"
-          >Profil warung, akun pengguna, pembayaran langganan Larisama, dan
-          perangkat kasir.</p
-        >
+        <p class="page-subtitle">
+          Profil warung, akun pengguna, pembayaran langganan Larisama, dan perangkat kasir.
+        </p>
       </div>
     </header>
 
@@ -49,8 +48,7 @@ const route = useRoute()
 const router = useRouter()
 const tabs = computed(() => {
   const role = authSession.user?.role
-  const isPaymentOnly =
-    role === 'owner' && authSession.warung?.status_langganan === 'kedaluwarsa'
+  const isPaymentOnly = role === 'owner' && authSession.warung?.status_langganan === 'kedaluwarsa'
 
   if (isPaymentOnly) {
     return [
@@ -58,8 +56,8 @@ const tabs = computed(() => {
         name: 'pembayaran',
         label: 'Pembayaran Larisama',
         icon: 'payments',
-        to: '/pengaturan/pembayaran'
-      }
+        to: '/pengaturan/pembayaran',
+      },
     ]
   }
 
@@ -69,7 +67,7 @@ const tabs = computed(() => {
       name: 'profile',
       label: 'Profil warung',
       icon: 'storefront',
-      to: '/pengaturan/profil'
+      to: '/pengaturan/profil',
     })
   }
   if (role === 'owner' || role === 'superadmin') {
@@ -77,7 +75,7 @@ const tabs = computed(() => {
       name: 'users',
       label: 'Pengguna',
       icon: 'group',
-      to: '/pengaturan/pengguna'
+      to: '/pengaturan/pengguna',
     })
   }
   if (role === 'owner' || role === 'superadmin') {
@@ -85,19 +83,27 @@ const tabs = computed(() => {
       name: 'pembayaran',
       label: 'Pembayaran Larisama',
       icon: 'payments',
-      to: '/pengaturan/pembayaran'
+      to: '/pengaturan/pembayaran',
+    })
+  }
+  if (role === 'owner') {
+    visibleTabs.push({
+      name: 'temuka',
+      label: 'Integrasi Temuka',
+      icon: 'hub',
+      to: '/pengaturan/temuka',
     })
   }
   visibleTabs.push({
     name: 'printer',
     label: 'Printer',
     icon: 'print',
-    to: '/pengaturan/printer'
+    to: '/pengaturan/printer',
   })
   return visibleTabs
 })
 const activeTab = computed(() => {
-  const tab = tabs.value.find(entry => entry.to === route.path)
+  const tab = tabs.value.find((entry) => entry.to === route.path)
   return tab?.name || tabs.value[0]?.name || 'printer'
 })
 
