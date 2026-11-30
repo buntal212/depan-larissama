@@ -1,17 +1,9 @@
 <template>
-  <q-page
-    :class="[
-      'page-shell',
-      'transaction-page',
-      { 'has-mobile-cart': cart.length > 0 }
-    ]"
-  >
+  <q-page :class="['page-shell', 'transaction-page', { 'has-mobile-cart': cart.length > 0 }]">
     <div class="page-heading row items-end justify-between q-col-gutter-md">
       <div class="col">
         <div class="eyebrow">KASIR WARUNG</div>
-        <h1 class="page-title">{{
-          editRequested ? 'Edit pesanan' : 'Pesanan baru'
-        }}</h1>
+        <h1 class="page-title">{{ editRequested ? 'Edit pesanan' : 'Pesanan baru' }}</h1>
         <p class="page-subtitle">
           {{
             editingSale?.no_transaksi ||
@@ -23,32 +15,19 @@
           }}
         </p>
       </div>
-      <div class="col-auto"
-        ><q-chip class="demo-chip"
-          ><span class="status-dot"></span> Kasir tersambung</q-chip
-        ></div
-      >
+      <div class="col-auto">
+        <q-chip class="demo-chip"><span class="status-dot"></span> Kasir tersambung</q-chip>
+      </div>
     </div>
-    <q-banner
-      v-if="editLoading"
-      rounded
-      class="q-mb-md bg-orange-1 text-grey-9"
-    >
+    <q-banner v-if="editLoading" rounded class="q-mb-md bg-orange-1 text-grey-9">
       <div class="row items-center q-gutter-sm">
         <q-spinner-dots color="primary" size="24px" />
         <span>Memuat pesanan dan isi keranjang...</span>
       </div>
     </q-banner>
-    <q-banner
-      v-else-if="editingSale"
-      rounded
-      class="q-mb-md bg-orange-1 text-grey-9"
-    >
+    <q-banner v-else-if="editingSale" rounded class="q-mb-md bg-orange-1 text-grey-9">
       <div class="row items-center q-gutter-sm">
-        <span
-          >Mode edit pesanan belum lunas. Perubahan item wajib disertai
-          alasan.</span
-        >
+        <span>Mode edit pesanan belum lunas. Perubahan item wajib disertai alasan.</span>
         <q-space />
         <q-btn flat no-caps label="Kembali" @click="cancelEdit" />
       </div>
@@ -56,13 +35,7 @@
     <q-banner v-if="editError" rounded class="q-mb-md bg-red-1 text-negative">
       <div class="row items-center q-gutter-sm">
         <span class="col">{{ editError }}</span>
-        <q-btn
-          v-if="editRequested"
-          flat
-          no-caps
-          label="Kembali"
-          @click="cancelEdit"
-        />
+        <q-btn v-if="editRequested" flat no-caps label="Kembali" @click="cancelEdit" />
       </div>
     </q-banner>
     <q-banner v-if="loadError" rounded class="q-mb-md bg-red-1 text-negative">{{
@@ -126,27 +99,24 @@
             :disabled="!product.available"
             @click="addToCart(product)"
           >
-            <div
-              class="pos-product-art"
-              :class="`art-${product.color || 'mint'}`"
-              ><q-icon :name="product.icon || 'restaurant'"
-            /></div>
+            <div class="pos-product-art" :class="`art-${product.color || 'mint'}`">
+              <img
+                v-if="product.image || product.gambar"
+                :src="product.image || product.gambar"
+                :alt="product.name"
+                class="pos-product-art-image"
+                loading="lazy"
+              />
+              <q-icon v-else :name="product.icon || 'restaurant'" />
+            </div>
             <span class="pos-product-name">{{ product.name }}</span>
-            <span class="pos-product-price">{{
-              formatPrice(product.price)
+            <span class="pos-product-price">{{ formatPrice(product.price) }}</span>
+            <span v-if="!product.available" class="pos-product-sold">Nonaktif</span>
+            <span v-else-if="cartQuantityFor(product.id)" class="pos-product-quantity">{{
+              cartQuantityFor(product.id)
             }}</span>
-            <span v-if="!product.available" class="pos-product-sold"
-              >Nonaktif</span
-            >
-            <span
-              v-else-if="cartQuantityFor(product.id)"
-              class="pos-product-quantity"
-              >{{ cartQuantityFor(product.id) }}</span
-            >
           </button>
-          <div v-if="filteredProducts.length === 0" class="pos-empty"
-            >Menu tidak ditemukan.</div
-          >
+          <div v-if="filteredProducts.length === 0" class="pos-empty">Menu tidak ditemukan.</div>
         </div>
       </section>
 
@@ -219,10 +189,9 @@
           <div class="dialog-header-copy">
             <div class="dialog-eyebrow">KASIR</div>
             <div class="text-h6 dialog-title">Tambah item lainnya</div>
-            <div class="dialog-subtitle"
-              >Item ini hanya dicatat pada pesanan dan tidak masuk ke katalog
-              menu.</div
-            >
+            <div class="dialog-subtitle">
+              Item ini hanya dicatat pada pesanan dan tidak masuk ke katalog menu.
+            </div>
           </div>
           <q-btn
             class="dialog-header-close"
@@ -242,20 +211,16 @@
             autofocus
             maxlength="150"
             label="Nama item"
-            :rules="[
-              value => Boolean(value?.trim()) || 'Nama item wajib diisi'
-            ]"
+            :rules="[(value) => Boolean(value?.trim()) || 'Nama item wajib diisi']"
           />
           <CurrencyInput
             v-model="freeItemForm.price"
             label="Harga satuan"
             min="0.01"
             :rules="[
-              value =>
-                parseFormattedMoney(value) > 0 || 'Harga harus lebih dari Rp 0',
-              value =>
-                parseFormattedMoney(value) <= 9999999999999.99 ||
-                'Harga melebihi batas API'
+              (value) => parseFormattedMoney(value) > 0 || 'Harga harus lebih dari Rp 0',
+              (value) =>
+                parseFormattedMoney(value) <= 9999999999999.99 || 'Harga melebihi batas API',
             ]"
           />
           <q-input
@@ -267,22 +232,16 @@
             step="0.01"
             label="Jumlah"
             :rules="[
-              value =>
+              (value) =>
                 (Number.isFinite(Number(value)) && Number(value) > 0) ||
                 'Jumlah harus lebih dari 0',
-              value => Number(value) <= 99999999.99 || 'Jumlah melebihi batas',
-              value =>
-                Number(value) === Number(toQuantity(value)) ||
-                'Jumlah maksimal dua angka desimal'
+              (value) => Number(value) <= 99999999.99 || 'Jumlah melebihi batas',
+              (value) =>
+                Number(value) === Number(toQuantity(value)) || 'Jumlah maksimal dua angka desimal',
             ]"
           />
           <div class="row justify-end q-gutter-sm q-mt-lg free-item-actions">
-            <q-btn
-              flat
-              no-caps
-              label="Batal"
-              @click="freeItemDialogOpen = false"
-            />
+            <q-btn flat no-caps label="Batal" @click="freeItemDialogOpen = false" />
             <q-btn
               unelevated
               no-caps
@@ -328,15 +287,10 @@ import {
   catalogState,
   loadCatalog,
   productCategories,
-  products
+  products,
 } from '@/stores/catalog.js'
 import { getServerTimestamp, newIdempotencyKey } from '@/services/api.js'
-import {
-  displayApiError,
-  larisamaApi,
-  toMoney,
-  toQuantity
-} from '@/services/larisama-api.js'
+import { displayApiError, larisamaApi, toMoney, toQuantity } from '@/services/larisama-api.js'
 
 const $q = useQuasar()
 const route = useRoute()
@@ -368,49 +322,40 @@ const filteredProducts = computed(() => {
   const query = String(search.value ?? '')
     .trim()
     .toLocaleLowerCase('id-ID')
-  return products.value.filter(product => {
-    const category = categories.value.find(
-      item => item.id === product.categoryId
-    )
+  return products.value.filter((product) => {
+    const category = categories.value.find((item) => item.id === product.categoryId)
     if (!product.available || !category?.active) return false
     const matchesCategory =
-      activeCategory.value === 'Semua' ||
-      product.category === activeCategory.value
-    return (
-      matchesCategory && product.name.toLocaleLowerCase('id-ID').includes(query)
-    )
+      activeCategory.value === 'Semua' || product.category === activeCategory.value
+    return matchesCategory && product.name.toLocaleLowerCase('id-ID').includes(query)
   })
 })
-const cartQuantity = computed(() =>
-  cart.value.reduce((total, item) => total + item.quantity, 0)
-)
+const cartQuantity = computed(() => cart.value.reduce((total, item) => total + item.quantity, 0))
 const subtotal = computed(() => Number(cartSubtotalCents()) / 100)
 const editLines = computed(() =>
-  cart.value.map(item => ({
+  cart.value.map((item) => ({
     ...(item.freeForm
       ? { nama_menu: item.name.trim(), harga: toMoney(item.price) }
       : { menu_id: String(item.id) }),
     qty: toQuantity(item.quantity),
     diskon: toMoney(item.discount || 0),
-    catatan: item.note?.trim() || null
-  }))
+    catatan: item.note?.trim() || null,
+  })),
 )
 const editLinesChanged = computed(
-  () =>
-    JSON.stringify(editLines.value) !== JSON.stringify(originalEditLines.value)
+  () => JSON.stringify(editLines.value) !== JSON.stringify(originalEditLines.value),
 )
 const editHasChanges = computed(
   () =>
     Boolean(editingSale.value) &&
-    (editLinesChanged.value ||
-      orderLabel.value.trim() !== originalOrderLabel.value)
+    (editLinesChanged.value || orderLabel.value.trim() !== originalOrderLabel.value),
 )
 
 function formatPrice(value) {
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',
     currency: 'IDR',
-    maximumFractionDigits: 0
+    maximumFractionDigits: 0,
   }).format(value)
 }
 
@@ -454,13 +399,8 @@ onMounted(async () => {
 
 async function loadSaleForEditing(id) {
   const sale = await larisamaApi.getSale(id)
-  if (
-    sale.status !== 'menunggu_pembayaran' ||
-    sale.status_pembayaran !== 'belum_lunas'
-  ) {
-    throw new Error(
-      'Hanya pesanan yang belum lunas yang bisa diedit dari kasir.'
-    )
+  if (sale.status !== 'menunggu_pembayaran' || sale.status_pembayaran !== 'belum_lunas') {
+    throw new Error('Hanya pesanan yang belum lunas yang bisa diedit dari kasir.')
   }
   editingSale.value = sale
   orderLabel.value = sale.nama_pelanggan || ''
@@ -474,12 +414,10 @@ async function loadSaleForEditing(id) {
         price: Number(line.harga),
         quantity: Number(line.qty),
         discount: Number(line.diskon || 0),
-        note: line.catatan || ''
+        note: line.catatan || '',
       }
     }
-    const menu = products.value.find(
-      product => String(product.id) === String(line.menu_id)
-    )
+    const menu = products.value.find((product) => String(product.id) === String(line.menu_id))
     return {
       ...(menu || {}),
       id: String(line.menu_id),
@@ -487,23 +425,18 @@ async function loadSaleForEditing(id) {
       price: Number(line.harga),
       quantity: Number(line.qty),
       discount: Number(line.diskon || 0),
-      note: line.catatan || ''
+      note: line.catatan || '',
     }
   })
-  originalEditLines.value = editLines.value.map(line => ({ ...line }))
+  originalEditLines.value = editLines.value.map((line) => ({ ...line }))
 }
 
 function cartQuantityFor(productId) {
-  return (
-    cart.value.find(item => String(item.id) === String(productId))?.quantity ||
-    0
-  )
+  return cart.value.find((item) => String(item.id) === String(productId))?.quantity || 0
 }
 
 function addToCart(product) {
-  const existing = cart.value.find(
-    item => String(item.id) === String(product.id)
-  )
+  const existing = cart.value.find((item) => String(item.id) === String(product.id))
   if (existing) existing.quantity += 1
   else
     cart.value.push({
@@ -511,7 +444,7 @@ function addToCart(product) {
       id: String(product.id),
       quantity: 1,
       discount: 0,
-      note: ''
+      note: '',
     })
 }
 
@@ -536,7 +469,7 @@ function addFreeFormItem() {
     $q.notify({
       type: 'warning',
       message: 'Lengkapi nama, harga satuan, dan jumlah item dengan benar.',
-      position: 'top'
+      position: 'top',
     })
     return
   }
@@ -547,17 +480,16 @@ function addFreeFormItem() {
     price: Number(toMoney(price)),
     quantity: Number(toQuantity(quantity)),
     discount: 0,
-    note: ''
+    note: '',
   })
   freeItemDialogOpen.value = false
 }
 
 function changeQuantity(productId, amount) {
-  const item = cart.value.find(entry => String(entry.id) === String(productId))
+  const item = cart.value.find((entry) => String(entry.id) === String(productId))
   if (!item) return
   item.quantity += amount
-  if (item.quantity <= 0)
-    cart.value = cart.value.filter(entry => entry.id !== productId)
+  if (item.quantity <= 0) cart.value = cart.value.filter((entry) => entry.id !== productId)
 }
 
 function clearCart() {
@@ -577,12 +509,12 @@ async function completeTransaction(payment) {
       ? { bayar: toMoney(payment.paid), metode_pembayaran: payment.method }
       : {}),
     catatan: payment.note?.trim() || null,
-    rincian: cart.value.map(item => ({
+    rincian: cart.value.map((item) => ({
       ...(item.freeForm
         ? { nama_menu: item.name.trim(), harga: toMoney(item.price) }
         : { menu_id: String(item.id) }),
-      qty: toQuantity(item.quantity)
-    }))
+      qty: toQuantity(item.quantity),
+    })),
   }
   const fingerprint = JSON.stringify(saleInput)
   if (pendingSaleAttempt.value?.fingerprint !== fingerprint) {
@@ -591,23 +523,20 @@ async function completeTransaction(payment) {
       $q.notify({
         type: 'negative',
         message: 'Waktu server belum tersedia. Periksa koneksi lalu coba lagi.',
-        position: 'top'
+        position: 'top',
       })
       return
     }
     pendingSaleAttempt.value = {
       fingerprint,
       key: newIdempotencyKey(),
-      tanggal: serverTimestamp
+      tanggal: serverTimestamp,
     }
   }
   const body = { tanggal: pendingSaleAttempt.value.tanggal, ...saleInput }
   submittingSale.value = true
   try {
-    completedSale.value = await larisamaApi.createSale(
-      body,
-      pendingSaleAttempt.value.key
-    )
+    completedSale.value = await larisamaApi.createSale(body, pendingSaleAttempt.value.key)
     pendingSaleAttempt.value = null
     $q.notify({
       type: 'positive',
@@ -615,7 +544,7 @@ async function completeTransaction(payment) {
         ? 'Pesanan ditunda. Catat pembayarannya nanti dari Riwayat Penjualan.'
         : 'Transaksi berhasil disimpan dan lunas.',
       position: 'top',
-      timeout: 3200
+      timeout: 3200,
     })
     cart.value = []
     orderLabel.value = ''
@@ -623,12 +552,11 @@ async function completeTransaction(payment) {
     checkoutOpen.value = false
     receiptOpen.value = !payment.deferred
   } catch (error) {
-    if (error.status && error.status < 500 && error.status !== 429)
-      pendingSaleAttempt.value = null
+    if (error.status && error.status < 500 && error.status !== 429) pendingSaleAttempt.value = null
     $q.notify({
       type: 'negative',
       message: displayApiError(error),
-      position: 'top'
+      position: 'top',
     })
   } finally {
     submittingSale.value = false
@@ -653,7 +581,7 @@ async function persistEditChanges() {
     $q.notify({
       type: 'warning',
       message: 'Pesanan harus memiliki minimal satu menu.',
-      position: 'top'
+      position: 'top',
     })
     return false
   }
@@ -665,22 +593,19 @@ async function persistEditChanges() {
   const activeMenuIds = new Set(
     products.value
       .filter(
-        product =>
+        (product) =>
           product.available &&
           categories.value.some(
-            category => category.id === product.categoryId && category.active
-          )
+            (category) => category.id === product.categoryId && category.active,
+          ),
       )
-      .map(product => String(product.id))
+      .map((product) => String(product.id)),
   )
   if (
     linesChanged &&
-    cart.value.some(
-      item => !item.freeForm && !activeMenuIds.has(String(item.id))
-    )
+    cart.value.some((item) => !item.freeForm && !activeMenuIds.has(String(item.id)))
   ) {
-    editError.value =
-      'Semua item harus berasal dari menu aktif sebelum perubahan disimpan.'
+    editError.value = 'Semua item harus berasal dari menu aktif sebelum perubahan disimpan.'
     $q.notify({ type: 'warning', message: editError.value, position: 'top' })
     return false
   }
@@ -692,16 +617,12 @@ async function persistEditChanges() {
   if (pendingCorrectionAttempt.value?.fingerprint !== fingerprint) {
     pendingCorrectionAttempt.value = { fingerprint, key: newIdempotencyKey() }
   }
-  await larisamaApi.correctSale(
-    editingSale.value.id,
-    body,
-    pendingCorrectionAttempt.value.key
-  )
+  await larisamaApi.correctSale(editingSale.value.id, body, pendingCorrectionAttempt.value.key)
   const updated = await larisamaApi.getSale(editingSale.value.id)
   editingSale.value = updated
   orderLabel.value = updated.nama_pelanggan || ''
   originalOrderLabel.value = orderLabel.value
-  cart.value = (updated.rincian || []).map(line => {
+  cart.value = (updated.rincian || []).map((line) => {
     if (!line.menu_id) {
       return {
         id: `free-${line.id || newIdempotencyKey()}`,
@@ -710,12 +631,10 @@ async function persistEditChanges() {
         price: Number(line.harga),
         quantity: Number(line.qty),
         discount: Number(line.diskon || 0),
-        note: line.catatan || ''
+        note: line.catatan || '',
       }
     }
-    const menu = products.value.find(
-      product => String(product.id) === String(line.menu_id)
-    )
+    const menu = products.value.find((product) => String(product.id) === String(line.menu_id))
     return {
       ...(menu || {}),
       id: String(line.menu_id),
@@ -723,10 +642,10 @@ async function persistEditChanges() {
       price: Number(line.harga),
       quantity: Number(line.qty),
       discount: Number(line.diskon || 0),
-      note: line.catatan || ''
+      note: line.catatan || '',
     }
   })
-  originalEditLines.value = editLines.value.map(line => ({ ...line }))
+  originalEditLines.value = editLines.value.map((line) => ({ ...line }))
   editReason.value = ''
   pendingCorrectionAttempt.value = null
   return true
@@ -738,7 +657,7 @@ async function saveEditOnly() {
     $q.notify({
       type: 'info',
       message: 'Belum ada perubahan pada pesanan.',
-      position: 'top'
+      position: 'top',
     })
     return
   }
@@ -748,7 +667,7 @@ async function saveEditOnly() {
       $q.notify({
         type: 'positive',
         message: 'Perubahan pesanan tersimpan.',
-        position: 'top'
+        position: 'top',
       })
       await router.push('/penjualan')
     }
@@ -781,7 +700,7 @@ async function payEditedSale(payment) {
   if (!editingSale.value || submittingSale.value) return
   const body = {
     bayar: toMoney(payment.paid),
-    metode_pembayaran: payment.method
+    metode_pembayaran: payment.method,
   }
   const fingerprint = JSON.stringify(body)
   if (pendingPaymentAttempt.value?.fingerprint !== fingerprint) {
@@ -792,7 +711,7 @@ async function payEditedSale(payment) {
     completedSale.value = await larisamaApi.paySale(
       editingSale.value.id,
       body,
-      pendingPaymentAttempt.value.key
+      pendingPaymentAttempt.value.key,
     )
     pendingPaymentAttempt.value = null
     checkoutOpen.value = false
@@ -803,7 +722,7 @@ async function payEditedSale(payment) {
     $q.notify({
       type: 'positive',
       message: 'Pembayaran pesanan berhasil dicatat.',
-      position: 'top'
+      position: 'top',
     })
   } catch (error) {
     if (error.status && error.status < 500 && error.status !== 429)
@@ -811,7 +730,7 @@ async function payEditedSale(payment) {
     $q.notify({
       type: 'negative',
       message: displayApiError(error),
-      position: 'top'
+      position: 'top',
     })
   } finally {
     submittingSale.value = false

@@ -67,10 +67,7 @@
         </q-card-section>
         <q-separator />
         <q-card-section>
-          <q-banner
-            v-if="!canEdit"
-            rounded
-            class="q-mb-md bg-blue-1 text-primary"
+          <q-banner v-if="!canEdit" rounded class="q-mb-md bg-blue-1 text-primary"
             >Profil hanya dapat diubah oleh owner warung.</q-banner
           >
           <q-form class="profile-form" @submit.prevent="saveProfile">
@@ -80,7 +77,7 @@
               maxlength="150"
               label="Nama warung"
               :disable="!canEdit || saving"
-              :rules="[value => !!value || 'Nama warung wajib diisi']"
+              :rules="[(value) => !!value || 'Nama warung wajib diisi']"
             />
             <q-input
               v-model.trim="form.alamat"
@@ -90,6 +87,14 @@
               label="Alamat"
               :disable="!canEdit || saving"
             />
+            <div class="q-my-md">
+              <div class="text-subtitle2 text-weight-medium q-mb-xs">Titik Lokasi Warung</div>
+              <LocationPickerMap
+                v-model:latitude="form.latitude"
+                v-model:longitude="form.longitude"
+                :editable="canEdit && !saving"
+              />
+            </div>
             <q-input
               v-model.trim="form.telepon"
               outlined
@@ -98,24 +103,18 @@
               :disable="!canEdit || saving"
             />
             <div class="profile-meta-grid">
-              <div class="profile-meta"
-                ><span>Kode warung</span
-                ><strong>{{ warung.kode || '—' }}</strong></div
-              >
-              <div class="profile-meta"
-                ><span>Status</span
-                ><strong>{{
-                  subscriptionLabel(warung.status_langganan)
-                }}</strong></div
-              >
-              <div class="profile-meta"
-                ><span>Aktif sejak</span
-                ><strong>{{ subscriptionStart }}</strong></div
-              >
-              <div class="profile-meta"
-                ><span>Aktif sampai</span
-                ><strong>{{ subscriptionEnd }}</strong></div
-              >
+              <div class="profile-meta">
+                <span>Kode warung</span><strong>{{ warung.kode || '—' }}</strong>
+              </div>
+              <div class="profile-meta">
+                <span>Status</span><strong>{{ subscriptionLabel(warung.status_langganan) }}</strong>
+              </div>
+              <div class="profile-meta">
+                <span>Aktif sejak</span><strong>{{ subscriptionStart }}</strong>
+              </div>
+              <div class="profile-meta">
+                <span>Aktif sampai</span><strong>{{ subscriptionEnd }}</strong>
+              </div>
             </div>
             <div v-if="canEdit" class="q-mt-sm">
               <q-btn
@@ -149,6 +148,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useQuasar } from 'quasar'
+import LocationPickerMap from '@/components/LocationPickerMap.vue'
 import { displayApiError, larisamaApi } from '@/services/larisama-api.js'
 import { authSession } from '@/stores/auth-session.js'
 
@@ -161,13 +161,16 @@ const logoSaving = ref(false)
 const loadError = ref('')
 const logoFile = ref(null)
 const logoPreview = ref('')
-const form = reactive({ nama: '', alamat: '', telepon: '', timezone: '' })
-const subscriptionStart = computed(() =>
-  formatDate(warung.value?.tanggal_mulai)
-)
-const subscriptionEnd = computed(() =>
-  formatDate(warung.value?.tanggal_berakhir)
-)
+const form = reactive({
+  nama: '',
+  alamat: '',
+  telepon: '',
+  timezone: '',
+  latitude: null,
+  longitude: null,
+})
+const subscriptionStart = computed(() => formatDate(warung.value?.tanggal_mulai))
+const subscriptionEnd = computed(() => formatDate(warung.value?.tanggal_berakhir))
 
 async function loadProfile() {
   loading.value = true
@@ -188,7 +191,13 @@ function setProfile(profile) {
     nama: profile.nama || '',
     alamat: profile.alamat || '',
     telepon: profile.telepon || '',
-    timezone: profile.timezone || 'Asia/Jakarta'
+    timezone: profile.timezone || 'Asia/Jakarta',
+    latitude:
+      profile.latitude !== null && profile.latitude !== undefined ? Number(profile.latitude) : null,
+    longitude:
+      profile.longitude !== null && profile.longitude !== undefined
+        ? Number(profile.longitude)
+        : null,
   })
 }
 
@@ -196,17 +205,28 @@ async function saveProfile() {
   if (!canEdit.value || !form.nama.trim() || !form.timezone) return
   saving.value = true
   try {
+    const lat =
+      form.latitude !== null && form.latitude !== '' && form.latitude !== undefined
+        ? Number(form.latitude)
+        : null
+    const lng =
+      form.longitude !== null && form.longitude !== '' && form.longitude !== undefined
+        ? Number(form.longitude)
+        : null
+
     setProfile(
       await larisamaApi.updateCurrentWarung({
         nama: form.nama.trim(),
         alamat: form.alamat.trim() || null,
         telepon: form.telepon.trim() || null,
-        timezone: form.timezone
-      })
+        timezone: form.timezone,
+        latitude: lat,
+        longitude: lng,
+      }),
     )
     $q.notify({
       type: 'positive',
-      message: 'Profil warung berhasil diperbarui.'
+      message: 'Profil warung berhasil diperbarui.',
     })
   } catch (error) {
     $q.notify({ type: 'negative', message: displayApiError(error) })
@@ -223,13 +243,10 @@ function setLogoPreview(file) {
 async function uploadLogo() {
   if (!canEdit.value || !logoFile.value) return
   const file = logoFile.value
-  if (
-    !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
-    file.size > 1024 * 1024
-  ) {
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 1024 * 1024) {
     $q.notify({
       type: 'warning',
-      message: 'Pilih gambar PNG, JPG, atau WebP maksimal 1 MiB.'
+      message: 'Pilih gambar PNG, JPG, atau WebP maksimal 1 MiB.',
     })
     return
   }
@@ -247,12 +264,7 @@ async function uploadLogo() {
 }
 
 async function deleteLogo() {
-  if (
-    !canEdit.value ||
-    !warung.value?.logo ||
-    !window.confirm('Hapus logo warung?')
-  )
-    return
+  if (!canEdit.value || !warung.value?.logo || !window.confirm('Hapus logo warung?')) return
   logoSaving.value = true
   try {
     setProfile(await larisamaApi.deleteCurrentWarungLogo())
@@ -272,7 +284,7 @@ function subscriptionLabel(value) {
       aktif: 'Aktif',
       kedaluwarsa: 'Kedaluwarsa',
       menunggu_persetujuan: 'Menunggu persetujuan',
-      nonaktif: 'Nonaktif'
+      nonaktif: 'Nonaktif',
     }[value] ||
     value ||
     '—'
@@ -282,7 +294,7 @@ function subscriptionLabel(value) {
 function formatDate(value) {
   return value
     ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(
-        new Date(value + 'T00:00:00')
+        new Date(value + 'T00:00:00'),
       )
     : '—'
 }

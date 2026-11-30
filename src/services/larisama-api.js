@@ -16,6 +16,22 @@ export const larisamaApi = {
     return (await apiRequest('warung/logo', { method: 'POST', body })).data
   },
   deleteCurrentWarungLogo: async () => (await apiRequest('warung/logo', { method: 'DELETE' })).data,
+  uploadMenuGambar: async (id, file) => {
+    const body = new FormData()
+    body.append('gambar', file)
+    return (
+      await apiRequest(`menus/${encodeURIComponent(id)}/gambar`, {
+        method: 'POST',
+        body,
+      })
+    ).data
+  },
+  deleteMenuGambar: async (id) =>
+    (
+      await apiRequest(`menus/${encodeURIComponent(id)}/gambar`, {
+        method: 'DELETE',
+      })
+    ).data,
   listWarungs: async () => getAllPages('admin/warungs'),
   listPendingWarungs: async () =>
     getAllPages('admin/warungs', { status_langganan: 'menunggu_persetujuan' }),
