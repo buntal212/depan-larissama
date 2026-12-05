@@ -175,8 +175,31 @@
       </q-card-section>
     </q-card>
 
+    <q-tabs
+      v-model="paymentSection"
+      dense
+      no-caps
+      align="justify"
+      active-color="primary"
+      indicator-color="orange-7"
+      class="payment-section-tabs q-mb-lg"
+      aria-label="Bagian pembayaran"
+    >
+      <q-tab name="plans" icon="sell" label="Pilih paket" />
+      <q-tab name="history" icon="receipt_long" label="Riwayat pembayaran">
+        <q-badge v-if="pendingCount" color="orange-8" class="q-ml-sm">
+          {{ pendingCount }}
+        </q-badge>
+      </q-tab>
+    </q-tabs>
+
     <!-- State Loading Awal -->
-    <q-card v-if="loading && plans.length === 0" flat bordered class="state-card">
+    <q-card
+      v-if="paymentSection === 'plans' && loading && plans.length === 0"
+      flat
+      bordered
+      class="state-card"
+    >
       <q-card-section class="row items-center justify-center q-gutter-md">
         <q-spinner color="primary" size="28px" />
         <span>Memuat paket dan invoice…</span>
@@ -184,16 +207,19 @@
     </q-card>
 
     <!-- Pilihan Paket Langganan -->
-    <section v-else id="pilih-paket-section">
+    <section
+      v-if="paymentSection === 'plans' && !(loading && plans.length === 0)"
+      id="pilih-paket-section"
+    >
       <div class="section-heading">
         <div>
           <h2>Pilih paket</h2>
-          <p>Harga final dikonfirmasi UDEV sebelum invoice dibuat.</p>
+          <!-- <p>Harga final dikonfirmasi UDEV sebelum invoice dibuat.</p> -->
         </div>
       </div>
       <q-card v-if="plans.length === 0" flat bordered class="state-card">
         <q-card-section class="text-center text-grey-7"
-          >Belum ada paket aktif untuk Larissama.</q-card-section
+          >Belum ada paket aktif untuk Larisama.</q-card-section
         >
       </q-card>
       <div v-else class="plans-grid">
@@ -232,11 +258,11 @@
     </section>
 
     <!-- Riwayat Invoice & Pembayaran -->
-    <section class="q-mt-xl">
+    <section v-if="paymentSection === 'history'" class="payment-history-section">
       <div class="section-heading">
         <div>
           <h2>Invoice dan pembayaran</h2>
-          <p>Status invoice dibaca langsung dari UDEV Billing & Gateway DANA.</p>
+          <!-- <p>Status invoice dibaca langsung dari UDEV Billing & Gateway DANA.</p> -->
         </div>
         <div class="row items-center q-gutter-sm">
           <q-btn
@@ -403,7 +429,7 @@
                   class="row justify-between text-body2 q-pt-xs"
                   style="border-top: 1px dashed #dcdcdc"
                 >
-                  <span class="text-grey-8 text-weight-medium">Subtotal Tagihan (UDEV)</span>
+                  <span class="text-grey-8 text-weight-medium">Subtotal Tagihan</span>
                   <span class="text-weight-bold text-dark">
                     {{ formatPlanPrice(getInvoiceSubtotal(invoice), invoice.pricing?.currency) }}
                   </span>
@@ -531,7 +557,7 @@
       <q-card class="preview-card">
         <q-card-section>
           <div class="text-h6">Konfirmasi paket</div>
-          <div class="text-caption text-grey-7">Harga final berasal dari UDEV.</div>
+          <div class="text-caption text-grey-7">Harga final</div>
         </q-card-section>
         <q-separator />
         <q-card-section v-if="preview">
@@ -658,7 +684,8 @@
             }}</span>
           </div>
           <div class="text-caption text-grey-7 q-mt-sm">
-            Invoice jatuh tempo satu hari setelah dibuat, mengikuti contoh integrasi UDEV.
+            Invoice jatuh tempo satu hari setelah dibuat. Jika tidak dibayar, invoice akan
+            kedaluwarsa dan paket langganan tidak aktif.
           </div>
         </q-card-section>
         <q-card-actions align="right">
@@ -684,7 +711,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import QRCode from 'qrcode'
@@ -795,7 +822,11 @@ const currentWarung = computed(() => {
 const currentValidity = computed(() => {
   return getSubscriptionValidity(currentWarung.value)
 })
-function scrollToPilihPaket() {
+const paymentSection = ref('plans')
+
+async function scrollToPilihPaket() {
+  paymentSection.value = 'plans'
+  await nextTick()
   const el = document.getElementById('pilih-paket-section')
   if (el) {
     el.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -1820,6 +1851,25 @@ h2.page-title {
   border-bottom: 1px solid #e0ebe3;
   padding-bottom: 4px;
 }
+.payment-section-tabs {
+  width: min(100%, 560px);
+  min-height: 52px;
+  margin: 0 auto 24px;
+  border: 1px solid #dce8e1;
+  border-radius: 14px;
+  background: #fff;
+}
+.payment-section-tabs :deep(.q-tab) {
+  min-height: 52px;
+  color: #65766d;
+  font-weight: 600;
+}
+.payment-section-tabs :deep(.q-tab--active) {
+  color: #104f39;
+}
+.payment-history-section {
+  padding-top: 4px;
+}
 .invoice-list {
   display: grid;
   gap: 12px;
@@ -2006,6 +2056,15 @@ body.body--dark .validity-metric-value {
   .qris-panel {
     align-items: flex-start;
     flex-direction: column;
+  }
+  .payment-section-tabs {
+    width: 100%;
+    margin-bottom: 18px;
+  }
+  .payment-section-tabs :deep(.q-tab) {
+    min-height: 58px;
+    padding: 0 8px;
+    font-size: 12px;
   }
   .qris-image {
     width: min(200px, 70vw);

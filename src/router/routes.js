@@ -58,7 +58,7 @@ const routes = [
           {
             path: 'profil',
             component: () => import('@/pages/ProfilWarung/WarungProfilePage.vue'),
-            meta: { roles: ['owner', 'manager', 'kasir'] },
+            meta: { roles: ['owner', 'manager', 'kasir', 'superadmin'] },
           },
           {
             path: 'pengguna',
@@ -84,7 +84,7 @@ const routes = [
           {
             path: 'temuka',
             component: () => import('@/pages/Pengaturan/TemukaAgreementPage.vue'),
-            meta: { roles: ['owner', 'superadmin'] },
+            meta: { roles: ['owner'] },
           },
         ],
       },

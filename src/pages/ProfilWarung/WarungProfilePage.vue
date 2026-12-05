@@ -2,7 +2,9 @@
   <section class="settings-tab-page profile-settings-tab">
     <div class="page-heading settings-section-heading">
       <h2 class="page-title">Profil Warung</h2>
-      <p class="page-subtitle">Kelola informasi dan logo warung.</p>
+      <p class="page-subtitle">
+        {{ isSuperadmin ? 'Kelola informasi warung yang sedang dipilih.' : 'Kelola informasi dan logo warung.' }}
+      </p>
     </div>
 
     <q-banner v-if="loadError" rounded class="q-mb-lg bg-red-1 text-negative">{{
@@ -28,7 +30,7 @@
               <div class="panel-caption">{{ warung.kode }} · Profil warung</div>
             </div>
           </div>
-          <div v-if="canEdit" class="logo-controls">
+          <div v-if="canManageLogo" class="logo-controls">
             <q-file
               v-model="logoFile"
               outlined
@@ -67,16 +69,20 @@
         </q-card-section>
         <q-separator />
         <q-card-section>
-          <q-banner v-if="!canEdit" rounded class="q-mb-md bg-blue-1 text-primary"
-            >Profil hanya dapat diubah oleh owner warung.</q-banner
-          >
+          <q-banner v-if="isSuperadmin" rounded class="q-mb-md bg-blue-1 text-primary">
+            Superadmin dapat mengubah nama, alamat, dan nomor telepon warung yang dipilih. Logo
+            serta titik lokasi dikelola oleh owner.
+          </q-banner>
+          <q-banner v-else-if="!canEditProfile" rounded class="q-mb-md bg-blue-1 text-primary">
+            Profil hanya dapat diubah oleh owner warung.
+          </q-banner>
           <q-form class="profile-form" @submit.prevent="saveProfile">
             <q-input
               v-model.trim="form.nama"
               outlined
               maxlength="150"
               label="Nama warung"
-              :disable="!canEdit || saving"
+              :disable="!canEditProfile || saving"
               :rules="[(value) => !!value || 'Nama warung wajib diisi']"
             />
             <q-input
@@ -85,14 +91,14 @@
               type="textarea"
               autogrow
               label="Alamat"
-              :disable="!canEdit || saving"
+              :disable="!canEditProfile || saving"
             />
             <div class="q-my-md">
               <div class="text-subtitle2 text-weight-medium q-mb-xs">Titik Lokasi Warung</div>
               <LocationPickerMap
                 v-model:latitude="form.latitude"
                 v-model:longitude="form.longitude"
-                :editable="canEdit && !saving"
+                :editable="canManageLogo && !saving"
               />
             </div>
             <q-input
@@ -100,7 +106,7 @@
               outlined
               maxlength="30"
               label="Nomor telepon"
-              :disable="!canEdit || saving"
+              :disable="!canEditProfile || saving"
             />
             <div class="profile-meta-grid">
               <div class="profile-meta">
@@ -116,7 +122,7 @@
                 <span>Aktif sampai</span><strong>{{ subscriptionEnd }}</strong>
               </div>
             </div>
-            <div v-if="canEdit" class="q-mt-sm">
+            <div v-if="canViewSubscriptionSettings" class="q-mt-sm">
               <q-btn
                 flat
                 dense
@@ -127,7 +133,7 @@
                 to="/pengaturan/pembayaran"
               />
             </div>
-            <div v-if="canEdit" class="row justify-end q-mt-md">
+            <div v-if="canEditProfile" class="row justify-end q-mt-md">
               <q-btn
                 unelevated
                 no-caps
@@ -146,14 +152,18 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import LocationPickerMap from '@/components/LocationPickerMap.vue'
 import { displayApiError, larisamaApi } from '@/services/larisama-api.js'
 import { authSession } from '@/stores/auth-session.js'
 
 const $q = useQuasar()
-const canEdit = computed(() => authSession.user?.role === 'owner')
+const isOwner = computed(() => authSession.user?.role === 'owner')
+const isSuperadmin = computed(() => authSession.user?.role === 'superadmin')
+const canEditProfile = computed(() => isOwner.value || isSuperadmin.value)
+const canManageLogo = computed(() => isOwner.value)
+const canViewSubscriptionSettings = computed(() => isOwner.value || isSuperadmin.value)
 const warung = ref(null)
 const loading = ref(false)
 const saving = ref(false)
@@ -176,7 +186,17 @@ async function loadProfile() {
   loading.value = true
   loadError.value = ''
   try {
-    setProfile(await larisamaApi.currentWarung())
+    if (isSuperadmin.value) {
+      const selectedWarungId = authSession.selectedWarungId
+      if (!selectedWarungId) {
+        warung.value = null
+        loadError.value = 'Pilih warung terlebih dahulu dari bagian atas halaman.'
+        return
+      }
+      setProfile(await larisamaApi.getWarung(selectedWarungId))
+    } else {
+      setProfile(await larisamaApi.currentWarung())
+    }
   } catch (error) {
     loadError.value = displayApiError(error)
   } finally {
@@ -186,7 +206,8 @@ async function loadProfile() {
 
 function setProfile(profile) {
   warung.value = profile
-  authSession.warung = profile
+  if (isSuperadmin.value) authSession.setSelectedWarung(profile)
+  else authSession.warung = profile
   Object.assign(form, {
     nama: profile.nama || '',
     alamat: profile.alamat || '',
@@ -202,28 +223,39 @@ function setProfile(profile) {
 }
 
 async function saveProfile() {
-  if (!canEdit.value || !form.nama.trim() || !form.timezone) return
+  if (!canEditProfile.value || !form.nama.trim() || !form.timezone) return
   saving.value = true
   try {
-    const lat =
-      form.latitude !== null && form.latitude !== '' && form.latitude !== undefined
-        ? Number(form.latitude)
-        : null
-    const lng =
-      form.longitude !== null && form.longitude !== '' && form.longitude !== undefined
-        ? Number(form.longitude)
-        : null
+    if (isSuperadmin.value) {
+      setProfile(
+        await larisamaApi.updateWarung(warung.value.id, {
+          nama: form.nama.trim(),
+          alamat: form.alamat.trim() || null,
+          telepon: form.telepon.trim() || null,
+          timezone: form.timezone,
+        }),
+      )
+    } else {
+      const lat =
+        form.latitude !== null && form.latitude !== '' && form.latitude !== undefined
+          ? Number(form.latitude)
+          : null
+      const lng =
+        form.longitude !== null && form.longitude !== '' && form.longitude !== undefined
+          ? Number(form.longitude)
+          : null
 
-    setProfile(
-      await larisamaApi.updateCurrentWarung({
+      setProfile(
+        await larisamaApi.updateCurrentWarung({
         nama: form.nama.trim(),
         alamat: form.alamat.trim() || null,
         telepon: form.telepon.trim() || null,
         timezone: form.timezone,
         latitude: lat,
         longitude: lng,
-      }),
-    )
+        }),
+      )
+    }
     $q.notify({
       type: 'positive',
       message: 'Profil warung berhasil diperbarui.',
@@ -241,7 +273,7 @@ function setLogoPreview(file) {
 }
 
 async function uploadLogo() {
-  if (!canEdit.value || !logoFile.value) return
+  if (!canManageLogo.value || !logoFile.value) return
   const file = logoFile.value
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 1024 * 1024) {
     $q.notify({
@@ -264,7 +296,7 @@ async function uploadLogo() {
 }
 
 async function deleteLogo() {
-  if (!canEdit.value || !warung.value?.logo || !window.confirm('Hapus logo warung?')) return
+  if (!canManageLogo.value || !warung.value?.logo || !window.confirm('Hapus logo warung?')) return
   logoSaving.value = true
   try {
     setProfile(await larisamaApi.deleteCurrentWarungLogo())
@@ -300,6 +332,12 @@ function formatDate(value) {
 }
 
 onMounted(loadProfile)
+watch(
+  () => authSession.selectedWarungId,
+  (warungId, previousWarungId) => {
+    if (isSuperadmin.value && warungId !== previousWarungId) loadProfile()
+  },
+)
 onBeforeUnmount(() => {
   if (logoPreview.value) URL.revokeObjectURL(logoPreview.value)
 })

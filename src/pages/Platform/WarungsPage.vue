@@ -20,19 +20,26 @@
     </div>
     <q-banner v-if="error" rounded class="q-mb-lg bg-red-1 text-negative">{{ error }}</q-banner>
     <q-card flat bordered class="panel-card">
-      <q-card-section class="warung-filter-header"
-        ><div class="panel-title">Daftar warung</div>
+      <q-card-section class="warung-filter-header">
+        <div class="panel-title">Daftar warung</div>
         <q-tabs
           v-model="filter"
           dense
           no-caps
-          align="justify"
+          scrollable
+          align="left"
           active-color="primary"
           class="warung-filter-tabs"
-          ><q-tab name="pending" label="Menunggu persetujuan" /><q-tab
-            name="active"
-            label="Aktif saja" /><q-tab name="all" label="Semua" /></q-tabs
-      ></q-card-section>
+        >
+          <q-tab name="all" label="Semua" />
+          <q-tab name="pending" label="Menunggu persetujuan" />
+          <q-tab name="active" label="Aktif" />
+          <q-tab name="inactive" label="Tidak aktif" />
+          <q-tab name="expired" label="Kedaluwarsa" />
+          <q-tab name="scheduled" label="Terjadwal" />
+          <q-tab name="invalid" label="Zona waktu bermasalah" />
+        </q-tabs>
+      </q-card-section>
       <q-table
         flat
         :rows="visibleWarungs"
@@ -41,7 +48,7 @@
         :loading="loading"
         :pagination="{ rowsPerPage: 10 }"
         :grid="$q.screen.lt.sm"
-        no-data-label="Belum ada warung."
+        :no-data-label="emptyFilterLabel"
       >
         <template #item="props">
           <div class="q-pa-xs col-12">
@@ -497,11 +504,22 @@ const confirmationOpen = ref(false)
 const confirmation = ref(null)
 const filter = ref('pending')
 const visibleWarungs = computed(() => {
-  if (filter.value === 'pending') return warungs.value.filter(isPending)
-  if (filter.value === 'active')
-    return warungs.value.filter((row) => row.status_langganan === 'aktif')
-  return warungs.value
+  const statusByFilter = {
+    pending: 'menunggu_persetujuan',
+    active: 'aktif',
+    inactive: 'dinonaktifkan',
+    expired: 'kedaluwarsa',
+    scheduled: 'terjadwal',
+    invalid: 'konfigurasi_tidak_valid',
+  }
+  const status = statusByFilter[filter.value]
+  return status ? warungs.value.filter((row) => row.status_langganan === status) : warungs.value
 })
+const emptyFilterLabel = computed(() =>
+  visibleWarungs.value.length === 0 && warungs.value.length > 0
+    ? 'Tidak ada warung pada kategori ini.'
+    : 'Belum ada warung.',
+)
 const blankForm = () => ({
   name: '',
   timezone: 'Asia/Jakarta',
@@ -553,16 +571,28 @@ function threeDayActionLabel(row) {
   return row.status_langganan === 'aktif' ? 'Tambah 3 hari' : 'Aktifkan 3 hari'
 }
 function statusText(row) {
-  return isPending(row)
-    ? 'Menunggu persetujuan'
-    : row.status_langganan === 'aktif'
-      ? 'Aktif'
-      : row.status_langganan === 'kedaluwarsa'
-        ? 'Kedaluwarsa'
-        : 'Nonaktif'
+  return (
+    {
+      menunggu_persetujuan: 'Menunggu persetujuan',
+      aktif: 'Aktif',
+      dinonaktifkan: 'Tidak aktif',
+      kedaluwarsa: 'Kedaluwarsa',
+      terjadwal: 'Terjadwal',
+      konfigurasi_tidak_valid: 'Zona waktu bermasalah',
+    }[row.status_langganan] || 'Status tidak dikenal'
+  )
 }
 function statusColor(row) {
-  return isPending(row) ? 'orange-8' : row.status_langganan === 'aktif' ? 'positive' : 'grey-7'
+  return (
+    {
+      menunggu_persetujuan: 'orange-8',
+      aktif: 'positive',
+      dinonaktifkan: 'grey-7',
+      kedaluwarsa: 'negative',
+      terjadwal: 'blue-7',
+      konfigurasi_tidak_valid: 'negative',
+    }[row.status_langganan] || 'grey-7'
+  )
 }
 function ownerNames(row) {
   return (
@@ -869,6 +899,11 @@ async function submitForm() {
   min-width: 0;
   max-width: 100%;
 }
+.warung-filter-tabs :deep(.q-tab) {
+  flex: 0 0 auto;
+  min-width: max-content;
+  padding-inline: 14px;
+}
 .form-section-label {
   margin: 4px 0 14px;
   color: #176342;
@@ -906,14 +941,14 @@ async function submitForm() {
     width: 100%;
   }
   .warung-filter-tabs :deep(.q-tab) {
-    flex: 1 1 0;
-    min-width: 0;
-    padding-inline: 4px;
+    flex: 0 0 auto;
+    min-width: max-content;
+    padding-inline: 12px;
   }
   .warung-filter-tabs :deep(.q-tab__label) {
     line-height: 1.2;
     text-align: center;
-    white-space: normal;
+    white-space: nowrap;
   }
   .warung-date-grid {
     grid-template-columns: minmax(0, 1fr);

@@ -71,14 +71,44 @@
         change-icon="verified"
       />
       <SummaryCard
-        label="Status lainnya"
-        :value="countValue(otherCount)"
-        note="Di luar menunggu dan aktif"
-        icon="store"
-        change="Periksa status"
+        label="Tidak aktif"
+        :value="countValue(inactiveCount)"
+        note="Dinonaktifkan oleh superadmin"
+        icon="pause_circle"
+        change="Dinonaktifkan"
+        tone="neutral"
+        change-tone="neutral"
+        change-icon="block"
+      />
+      <SummaryCard
+        label="Kedaluwarsa"
+        :value="countValue(expiredCount)"
+        note="Masa aktif sudah berakhir"
+        icon="event_busy"
+        change="Perlu perpanjangan"
+        tone="red"
+        change-tone="negative"
+        change-icon="schedule"
+      />
+      <SummaryCard
+        label="Terjadwal"
+        :value="countValue(scheduledCount)"
+        note="Masa aktif belum dimulai"
+        icon="event"
+        change="Akan aktif"
+        tone="blue"
+        change-tone="neutral"
+        change-icon="schedule"
+      />
+      <SummaryCard
+        label="Zona waktu bermasalah"
+        :value="countValue(invalidConfigCount)"
+        note="Perlu pemeriksaan konfigurasi"
+        icon="public_off"
+        change="Perlu diperiksa"
         tone="purple"
         change-tone="neutral"
-        change-icon="info"
+        change-icon="warning"
       />
     </section>
 
@@ -125,8 +155,18 @@ const activeCount = computed(
   () =>
     warungs.value.filter(warung => warung.status_langganan === 'aktif').length
 )
-const otherCount = computed(
-  () => totalCount.value - pendingCount.value - activeCount.value
+const inactiveCount = computed(
+  () => warungs.value.filter(warung => warung.status_langganan === 'dinonaktifkan').length
+)
+const expiredCount = computed(
+  () => warungs.value.filter(warung => warung.status_langganan === 'kedaluwarsa').length
+)
+const scheduledCount = computed(
+  () => warungs.value.filter(warung => warung.status_langganan === 'terjadwal').length
+)
+const invalidConfigCount = computed(
+  () =>
+    warungs.value.filter(warung => warung.status_langganan === 'konfigurasi_tidak_valid').length
 )
 
 function countValue(value) {

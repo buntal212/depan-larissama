@@ -9,27 +9,29 @@
       </div>
     </header>
 
-    <q-tabs
-      :model-value="activeTab"
-      dense
-      no-caps
-      align="left"
-      active-color="primary"
-      indicator-color="secondary"
-      narrow-indicator
-      class="settings-tabs"
-      aria-label="Bagian pengaturan"
-    >
-      <q-route-tab
-        v-for="tab in tabs"
-        :key="tab.name"
-        :to="tab.to"
-        :name="tab.name"
-        :icon="tab.icon"
-        :label="tab.label"
-        exact
-      />
-    </q-tabs>
+    <div class="settings-navigation" aria-label="Navigasi pengaturan">
+      <q-tabs
+        :model-value="activeTab"
+        dense
+        no-caps
+        align="left"
+        active-color="primary"
+        indicator-color="primary"
+        class="settings-tabs"
+        aria-label="Bagian pengaturan"
+        scrollable
+      >
+        <q-route-tab
+          v-for="tab in tabs"
+          :key="tab.name"
+          :to="tab.to"
+          :name="tab.name"
+          :icon="tab.icon"
+          :label="tab.label"
+          exact
+        />
+      </q-tabs>
+    </div>
 
     <div class="settings-tab-body">
       <router-view #default="{ Component }">
@@ -62,7 +64,7 @@ const tabs = computed(() => {
   }
 
   const visibleTabs = []
-  if (['owner', 'manager', 'kasir'].includes(role)) {
+  if (['owner', 'manager', 'kasir', 'superadmin'].includes(role)) {
     visibleTabs.push({
       name: 'profile',
       label: 'Profil warung',
@@ -103,7 +105,9 @@ const tabs = computed(() => {
   return visibleTabs
 })
 const activeTab = computed(() => {
-  const tab = tabs.value.find((entry) => entry.to === route.path)
+  const tab = tabs.value.find(
+    (entry) => route.path === entry.to || route.path.startsWith(`${entry.to}/`),
+  )
   return tab?.name || tabs.value[0]?.name || 'printer'
 })
 
@@ -133,10 +137,16 @@ onMounted(() => {
   border-bottom: 1px solid #dfe8e2;
 }
 
+.settings-navigation {
+  margin: 0 0 12px;
+  border-bottom: 1px solid #dfe7e1;
+}
+
 .settings-tabs :deep(.q-tab) {
   min-height: 48px;
   padding-inline: 18px;
   color: #617169;
+  white-space: nowrap;
 }
 
 .settings-tabs :deep(.q-tab--active) {
@@ -159,9 +169,28 @@ onMounted(() => {
     margin-bottom: 12px;
   }
 
+  .settings-navigation {
+    margin-right: -16px;
+    margin-left: -16px;
+    padding: 0 16px;
+  }
+
+  .settings-tabs {
+    min-height: 48px;
+  }
+
   .settings-tabs :deep(.q-tab) {
-    min-width: 0;
-    padding-inline: 12px;
+    min-width: max-content;
+    flex: 0 0 auto;
+    padding: 0 12px;
+  }
+
+  .settings-tabs :deep(.q-tab__icon) {
+    display: none;
+  }
+
+  .settings-tabs :deep(.q-tab__label) {
+    font-size: 13px;
   }
 
   .settings-tab-body {
