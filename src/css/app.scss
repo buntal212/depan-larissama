@@ -868,6 +868,14 @@ body {
   text-align: center;
   font-size: 12px;
 }
+@media (min-width: 901px) {
+  .pos-menu-column .pos-product-grid {
+    max-height: calc(100dvh - 300px);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+  }
+}
 .order-card {
   position: sticky;
   top: 90px;
@@ -880,6 +888,7 @@ body {
 .cart-items {
   max-height: 330px;
   overflow: auto;
+  overscroll-behavior-y: contain;
   padding: 4px 18px;
 }
 .cart-item {
