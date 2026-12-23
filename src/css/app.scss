@@ -870,7 +870,7 @@ body {
 }
 @media (min-width: 901px) {
   .pos-menu-column .pos-product-grid {
-    max-height: calc(100dvh - 300px);
+    max-height: min(760px, max(300px, calc(100dvh - 180px)));
     overflow-y: auto;
     overscroll-behavior-y: contain;
     scrollbar-gutter: stable;
