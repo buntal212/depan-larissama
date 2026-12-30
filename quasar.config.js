@@ -3,7 +3,49 @@
 
 import { defineConfig } from '#q-app'
 
-export default defineConfig((/* ctx */) => {
+function resolveOrigin(urlValue) {
+  if (!urlValue) return ''
+  try {
+    return new URL(urlValue).origin
+  } catch {
+    return ''
+  }
+}
+
+export default defineConfig(ctx => {
+  const apiBaseUrl =
+    process.env.QCLI_API_BASE_URL ||
+    process.env.VITE_API_BASE_URL ||
+    'http://127.0.0.1:8000/api/v1'
+  const apiOrigin = resolveOrigin(apiBaseUrl)
+  const turnstileSiteKey = (
+    process.env.QCLI_TURNSTILE_SITE_KEY ||
+    process.env.VITE_TURNSTILE_SITE_KEY ||
+    ''
+  ).trim()
+
+  const connectSources = [
+    "'self'",
+    'https://challenges.cloudflare.com',
+    'https://tiles.openfreemap.org',
+    apiOrigin,
+    ...(ctx.dev
+      ? ['ws:', 'wss:', 'http://localhost:*', 'http://127.0.0.1:*']
+      : [])
+  ].filter(Boolean)
+
+  const contentSecurityPolicy = [
+    "default-src 'self'",
+    "script-src 'self' https://challenges.cloudflare.com 'unsafe-inline' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data: https:",
+    "frame-src 'self' https://challenges.cloudflare.com",
+    "child-src 'self' blob: https://challenges.cloudflare.com",
+    "worker-src 'self' blob:",
+    `connect-src ${Array.from(new Set(connectSources)).join(' ')}`
+  ].join('; ')
+
   return {
     // https://v2.quasar.dev/quasar-cli-vite/prefetch-feature
     // preFetch: true,
@@ -44,7 +86,12 @@ export default defineConfig((/* ctx */) => {
 
       // publicPath: '/',
       // define: {},
-      // defineEnv: {}
+      defineEnv: {
+        QCLI_TURNSTILE_SITE_KEY: turnstileSiteKey
+      },
+      htmlVariables: {
+        contentSecurityPolicy
+      },
       // ignorePublicFolder: true,
       // minify: false,
       // distDir
@@ -192,7 +239,19 @@ export default defineConfig((/* ctx */) => {
       // useCredentialsForManifestTag: true,
       // injectPWAMetaTags: false,
       // extendPWACustomSWConf (rolldownConf) {},
-      // extendPWAGenerateSWOptions (cfg) {},
+      extendPWAGenerateSWOptions(cfg) {
+        cfg.navigateFallbackDenylist = [
+          ...(cfg.navigateFallbackDenylist || []),
+          /^\/cdn-cgi\//
+        ]
+        cfg.runtimeCaching = [
+          ...(cfg.runtimeCaching || []),
+          {
+            urlPattern: /^https:\/\/challenges\.cloudflare\.com\//,
+            handler: 'NetworkOnly'
+          }
+        ]
+      },
       // extendPWAInjectManifestOptions (cfg) {},
       // extendPWASwTsConfig (tsConfig) {}
     },

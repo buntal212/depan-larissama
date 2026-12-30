@@ -69,6 +69,15 @@
                   @click="showPassword = !showPassword"
               /></template>
             </q-input>
+            <TurnstileCaptcha
+              ref="turnstileRef"
+              v-model="turnstileToken"
+              class="q-mt-md"
+              action="login"
+              :disabled="submitting"
+              @expired="onTurnstileExpired"
+              @error="onTurnstileError"
+            />
             <q-btn
               class="full-width q-mt-md"
               unelevated
@@ -77,6 +86,7 @@
               label="Masuk"
               type="submit"
               :loading="submitting"
+              :disable="submitting || !turnstileToken"
             />
             <div class="login-footnote"
               >Data akun diverifikasi oleh server Larisama.</div
@@ -335,6 +345,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/services/api.js'
 import { login } from '@/services/auth.js'
 import { displayApiError, larisamaApi } from '@/services/larisama-api.js'
+import TurnstileCaptcha from '@/components/TurnstileCaptcha.vue'
 import {
   deferredInstallPrompt,
   dismissInstallPrompt,
@@ -359,6 +370,8 @@ const registrationForm = reactive({
   dataConsent: false
 })
 const submitting = ref(false)
+const turnstileRef = ref(null)
+const turnstileToken = ref('')
 const showPassword = ref(false)
 const isRegistering = ref(false)
 const showRegistrationPassword = ref(false)
@@ -413,15 +426,36 @@ async function installApp() {
   }
 }
 
+function onTurnstileExpired() {
+  turnstileToken.value = ''
+  if (!submitting.value) {
+    errorMessage.value =
+      'Verifikasi keamanan kedaluwarsa. Silakan selesaikan verifikasi ulang.'
+  }
+  turnstileRef.value?.reset()
+}
+
+function onTurnstileError() {
+  turnstileToken.value = ''
+}
+
 async function submitLogin() {
   errorMessage.value = ''
   if (/[A-Z]/.test(form.username)) {
     errorMessage.value = 'Username harus menggunakan huruf kecil.'
     return
   }
+  if (!turnstileToken.value) {
+    errorMessage.value = 'Selesaikan verifikasi keamanan terlebih dahulu.'
+    return
+  }
   submitting.value = true
   try {
-    await login({ username: form.username, password: form.password })
+    await login({
+      username: form.username,
+      password: form.password,
+      turnstile_token: turnstileToken.value
+    })
     const target =
       typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     await router.replace(
@@ -430,8 +464,10 @@ async function submitLogin() {
   } catch (error) {
     errorMessage.value =
       error instanceof ApiError
-        ? error.message
+        ? error.errors?.turnstile_token?.[0] || error.message
         : 'Login belum berhasil. Coba lagi.'
+    turnstileToken.value = ''
+    turnstileRef.value?.reset()
   } finally {
     submitting.value = false
   }
@@ -439,6 +475,7 @@ async function submitLogin() {
 
 function openRegistration() {
   errorMessage.value = ''
+  turnstileToken.value = ''
   registrationMessage.value = ''
   registrationError.value = ''
   registrationSuccess.value = false
@@ -446,6 +483,7 @@ function openRegistration() {
 }
 
 function closeRegistration() {
+  turnstileToken.value = ''
   registrationMessage.value = ''
   registrationError.value = ''
   registrationSuccess.value = false
