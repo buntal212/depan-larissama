@@ -38,6 +38,7 @@ jobs:
 
     env:
       QCLI_API_BASE_URL: ${{ github.event_name == 'pull_request' && 'https://larissama.invalid/api/v1' || vars.QCLI_API_BASE_URL }}
+      QCLI_TURNSTILE_SITE_KEY: ${{ github.event_name == 'pull_request' && '1x00000000000000000000AA' || vars.QCLI_TURNSTILE_SITE_KEY }}
 
     steps:
       # ------------------------------------------------------
@@ -71,6 +72,11 @@ jobs:
             exit 1
           fi
 
+          if [ -z "$QCLI_TURNSTILE_SITE_KEY" ]; then
+            echo "::error::QCLI_TURNSTILE_SITE_KEY belum diatur di GitHub Actions Variables."
+            exit 1
+          fi
+
           echo "Production environment available."
 
       # ------------------------------------------------------
@@ -81,8 +87,9 @@ jobs:
         run: |
           set -euo pipefail
 
-          printf 'QCLI_API_BASE_URL=%s\n' \
-            "$QCLI_API_BASE_URL" > .env.production
+          printf 'QCLI_API_BASE_URL=%s\nQCLI_TURNSTILE_SITE_KEY=%s\n' \
+            "$QCLI_API_BASE_URL" \
+            "$QCLI_TURNSTILE_SITE_KEY" > .env.production
 
           echo ".env.production created."
 
