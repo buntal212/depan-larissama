@@ -269,6 +269,15 @@
             >
               {{ registrationMessage }}
             </q-banner>
+            <TurnstileCaptcha
+              ref="registrationTurnstileRef"
+              v-model="registrationTurnstileToken"
+              class="q-mt-md"
+              action="register"
+              :disabled="registrationSubmitting"
+              @expired="onRegistrationTurnstileExpired"
+              @error="onRegistrationTurnstileError"
+            />
             <q-btn
               class="full-width q-mt-md"
               unelevated
@@ -277,7 +286,11 @@
               label="Kirim pendaftaran"
               type="submit"
               :loading="registrationSubmitting"
-              :disable="!registrationForm.dataConsent"
+              :disable="
+                registrationSubmitting ||
+                !registrationForm.dataConsent ||
+                !registrationTurnstileToken
+              "
             />
             <q-btn
               class="full-width q-mt-sm"
@@ -381,6 +394,8 @@ const registrationMessage = ref('')
 const registrationError = ref('')
 const registrationSuccess = ref(false)
 const registrationSubmitting = ref(false)
+const registrationTurnstileRef = ref(null)
+const registrationTurnstileToken = ref('')
 const installing = ref(false)
 
 const showInstallDialog = computed({
@@ -473,9 +488,23 @@ async function submitLogin() {
   }
 }
 
+function onRegistrationTurnstileExpired() {
+  registrationTurnstileToken.value = ''
+  if (!registrationSubmitting.value) {
+    registrationError.value =
+      'Verifikasi keamanan kedaluwarsa. Silakan selesaikan verifikasi ulang.'
+  }
+  registrationTurnstileRef.value?.reset()
+}
+
+function onRegistrationTurnstileError() {
+  registrationTurnstileToken.value = ''
+}
+
 function openRegistration() {
   errorMessage.value = ''
   turnstileToken.value = ''
+  registrationTurnstileToken.value = ''
   registrationMessage.value = ''
   registrationError.value = ''
   registrationSuccess.value = false
@@ -484,6 +513,7 @@ function openRegistration() {
 
 function closeRegistration() {
   turnstileToken.value = ''
+  registrationTurnstileToken.value = ''
   registrationMessage.value = ''
   registrationError.value = ''
   registrationSuccess.value = false
@@ -519,6 +549,11 @@ async function submitRegistration() {
     return
   }
 
+  if (!registrationTurnstileToken.value) {
+    registrationError.value = 'Selesaikan verifikasi keamanan terlebih dahulu.'
+    return
+  }
+
   registrationSubmitting.value = true
   try {
     const timezone =
@@ -530,6 +565,7 @@ async function submitRegistration() {
       telepon: registrationForm.telepon.trim(),
       data_consent: true,
       data_notice_version: '2026-10-25.v2',
+      turnstile_token: registrationTurnstileToken.value,
       owner: {
         nama: registrationForm.ownerNama.trim(),
         username: registrationForm.username.trim(),
@@ -538,6 +574,7 @@ async function submitRegistration() {
       }
     })
     registrationSuccess.value = true
+    registrationTurnstileToken.value = ''
     Object.assign(registrationForm, {
       warungNama: '',
       alamat: '',
@@ -552,7 +589,12 @@ async function submitRegistration() {
     showRegistrationPassword.value = false
     showPasswordConfirmation.value = false
   } catch (error) {
-    registrationError.value = displayApiError(error)
+    registrationError.value =
+      error instanceof ApiError
+        ? error.errors?.turnstile_token?.[0] || displayApiError(error)
+        : displayApiError(error)
+    registrationTurnstileToken.value = ''
+    registrationTurnstileRef.value?.reset()
   } finally {
     registrationSubmitting.value = false
   }
